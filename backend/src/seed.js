@@ -218,7 +218,7 @@ export async function seedDemoData() {
   const summary = {
     users: { created: [], updated: [] },
     stores: { created: [], updated: [] },
-    products: { created: 0, linked: 0, located: 0 },
+    products: { created: 0, linked: 0, located: 0, imaged: 0 },
     memberships: { created: [], updated: [] },
   };
 
@@ -229,6 +229,15 @@ export async function seedDemoData() {
     );
 
     if (existing) {
+      // Backfill the demo image on older rows without replacing a merchant's
+      // own image. This lets `npm run seed` populate an empty catalogue image
+      // field while preserving any image already chosen in the dashboard.
+      if (spec.image && !existing.image) {
+        existing.image = spec.image;
+        await existing.save();
+        summary.products.imaged += 1;
+      }
+
       existing.name = spec.name;
       existing.phone = spec.phone;
       existing.role = spec.role;
@@ -366,7 +375,8 @@ if (invokedDirectly) {
   const { config } = await import('./config/env.js');
 
   try {
-    console.log(`[seed] connecting to ${config.mongoUri}`);
+    // The URI may embed database credentials; never write it to the console.
+    console.log('[seed] connecting to MongoDB');
     await connectDB();
 
     const summary = await seedDemoData();
@@ -379,6 +389,7 @@ if (invokedDirectly) {
     console.log(`[seed] products created: ${summary.products.created}`);
     console.log(`[seed] products attached to a store: ${summary.products.linked}`);
     console.log(`[seed] products given a demo rack/shelf: ${summary.products.located}`);
+    console.log(`[seed] products given a demo image: ${summary.products.imaged}`);
     console.log(
       `[seed] team memberships created: ${summary.memberships.created.join(', ') || 'none'}`,
     );
