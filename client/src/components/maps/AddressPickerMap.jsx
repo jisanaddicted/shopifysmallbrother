@@ -81,6 +81,14 @@ export default function AddressPickerMap({ value, onChange, height = 340 }) {
       return;
     }
 
+    // Browsers only expose geolocation in secure contexts. Render serves HTTPS,
+    // but a deployment opened through an HTTP/custom URL can still look like a
+    // permissions problem even when the user granted access on the HTTPS site.
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setStatus('Location requires a secure HTTPS connection. Open the HTTPS site and try again.');
+      return;
+    }
+
     setStatus('Finding you…');
 
     navigator.geolocation.getCurrentPosition(
@@ -94,8 +102,27 @@ export default function AddressPickerMap({ value, onChange, height = 340 }) {
         setStatus('Location found — drag the pin to fine-tune it.');
         onChange?.(point);
       },
-      () => setStatus('Location permission denied — drag the pin instead.'),
-      { enableHighAccuracy: true, timeout: 10000 },
+      (error) => {
+        if (error?.code === 1) {
+          setStatus(
+            'The browser blocked location access for this site. Check this site’s location permission, then try again or drag the pin.',
+          );
+        } else if (error?.code === 2) {
+          setStatus(
+            'Your device could not determine your location. Check device location services or drag the pin.',
+          );
+        } else if (error?.code === 3) {
+          setStatus(
+            'Finding your location took too long. Try again or drag the pin to your drop-off point.',
+          );
+        } else {
+          setStatus('Could not get your location. Try again or drag the pin to your drop-off point.');
+        }
+      },
+      // High accuracy can make the browser wait for a GPS fix indoors. A
+      // network-assisted point is enough to place an order and can be refined
+      // by dragging the map pin.
+      { enableHighAccuracy: false, timeout: 20000, maximumAge: 30000 },
     );
   };
 
