@@ -124,6 +124,10 @@ ol {
   flex-direction: column;
 }
 
+.page > * + * {
+  margin-top: 1.25rem;
+}
+
 /* Customer-facing views (Storefront / Shop / Checkout / OrderTracker) get
    extra breathing room on the left and right for the whole view. */
 .page--customer {
@@ -5044,6 +5048,7 @@ ol {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  margin-top: 1.25rem;
   margin-bottom: 1.5rem;
 }
 
