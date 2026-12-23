@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../utils/constants';
-import ronexLogo from '../../assets/images/ronex-mart-logo.png';
+import miniMartLogo from '../../assets/images/mini-mart-logo.svg';
 import './portal-auth.css';
 
 /**
  * Shared split-screen shell for the staff portal (/login + /register).
- * Left  = brand panel (Ronex Mart logo + "Supershop Online Portal").
+ * Left  = brand panel (Mini Mart logo + "Supershop Online Portal").
  * Right = the login / signup form. No navbar is rendered on these routes
  * (see App.jsx hideTopNavbar), so this page IS the entry point.
  *
@@ -18,7 +18,7 @@ export default function PortalAuth({ mode, children }) {
   return (
     <div className="portal">
       {/* ---- Left: brand panel ------------------------------------------ */}
-      <aside className="portal__brand" aria-label="Ronex Mart introduction">
+      <aside className="portal__brand" aria-label="Mini Mart introduction">
         <div className="portal__brand-inner">
           {/* The logo ships with a white background, so it sits on its own
               white card — the dark panel behind it would swallow the navy
@@ -26,10 +26,10 @@ export default function PortalAuth({ mode, children }) {
           <div className="portal__logo-card">
             <img
               className="portal__logo"
-              src={ronexLogo}
-              alt="Ronex Mart"
-              width="744"
-              height="200"
+              src={miniMartLogo}
+              alt="Mini Mart"
+              width="1200"
+              height="500"
             />
           </div>
           <h1 className="portal__title">Supershop Online Portal</h1>

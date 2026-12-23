@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" role="img" aria-labelledby="title">
+  <title id="title">Mini Mart</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 174h62l49 207c5 22 24 37 47 37h287c24 0 43-14 51-36l44-137H131" fill="#ff6b00" stroke="#ff6b00" stroke-width="18"/>
+    <path d="M179 400h295" fill="none" stroke="#ff6b00" stroke-width="20"/>
+    <circle cx="207" cy="447" r="30" fill="#27272a" stroke="#27272a"/>
+    <circle cx="439" cy="447" r="30" fill="#27272a" stroke="#27272a"/>
+    <path d="M145 174c-7-45 17-81 52-85 30-3 52 22 52 57 0 33-24 54-50 55-27 1-48-9-54-27z" fill="#fa3b2e" stroke="#ec3327" stroke-width="5"/>
+    <path d="M188 92c-4-35 19-57 49-61-2 31-18 51-49 61z" fill="#69c528" stroke="#59af20" stroke-width="4"/>
+    <path d="M189 100c-16-13-27-14-41-10" fill="none" stroke="#76512b" stroke-width="11"/>
+    <path d="M263 163l20-96 116 0 28 96z" fill="#1598ed" stroke="#0588dc" stroke-width="6"/>
+    <path d="M283 67l21-39 79 0 16 39z" fill="#0985de" stroke="#067dd1" stroke-width="6"/>
+    <path d="M340 95c-14 23-22 38-22 49a22 22 0 0 0 44 0c0-11-8-26-22-49z" fill="#fff"/>
+    <path d="M412 166c4-49 17-89 53-106 27-13 52-1 63 24 15-33 43-41 68-24 27 18 23 49 4 76 27-14 58-3 66 23 11 34-19 67-67 76H442z" fill="#41bd28" stroke="#31a81f" stroke-width="5"/>
+    <path d="M450 177c21-43 40-67 66-92m-22 92c15-31 37-54 68-75m-42 76c21-20 45-31 71-39" fill="none" stroke="#9ae34a" stroke-width="12"/>
+    <path d="M31 270h74M49 315h60" fill="none" stroke="#ffb81c" stroke-width="22"/>
+  </g>
+  <text x="660" y="190" fill="#222126" font-family="Arial, Helvetica, sans-serif" font-size="151" font-weight="800" letter-spacing="-6">Mini</text>
+  <text x="638" y="382" fill="#ff6500" font-family="Arial, Helvetica, sans-serif" font-size="177" font-weight="800" letter-spacing="-7">Mart</text>
+</svg>

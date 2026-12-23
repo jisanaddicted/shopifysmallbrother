@@ -1,6 +1,6 @@
 /* ==========================================================================
    Staff portal auth — split-screen entry (/login + /register).
-   Left  = brand panel ("Ronex Mart — Supershop Online Portal").
+   Left  = brand panel ("Mini Mart — Supershop Online Portal").
    Right = login / signup form. No navbar is rendered on these routes.
    Self-contained (portal__*) so customer pages are never affected.
    ========================================================================== */
@@ -48,9 +48,8 @@
   gap: 1rem;
 }
 
-/* The Ronex Mart logo rides on its own white card: the panel behind it is a
-   dark blue gradient and would swallow the logo's navy wordmark + green
-   stripes. The artwork already ships on white, so the card just frames it. */
+/* The Mini Mart logo rides on its own white card for clear contrast against
+   the dark blue panel. */
 .portal__logo-card {
   align-self: flex-start;
   max-width: 26rem;

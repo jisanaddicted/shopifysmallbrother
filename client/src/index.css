@@ -122,7 +122,6 @@ ol {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
 }
 
 /* Customer-facing views (Storefront / Shop / Checkout / OrderTracker) get
@@ -3730,9 +3729,9 @@ ol {
 }
 
 /*
- * The Ronex Mart logo is 744x200 on a white background.
+ * The Mini Mart logo is a 1200x500 transparent lockup.
  *
- * Sized by WIDTH, not height: the source is a wide 3.7:1 lockup, so pinning a
+ * Sized by WIDTH, not height: the source is a wide 2.4:1 lockup, so pinning a
  * height would make it overflow the 248px rail on narrow screens. `width: 100%`
  * with `height: auto` keeps the proportions and lets it shrink with the rail,
  * and the max-width stops it stretching past its natural size if the rail ever
@@ -5872,6 +5871,10 @@ ol {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.catside {
+  margin-top: 1rem;
 }
 
 .catside__list {

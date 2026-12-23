@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import storeService from '../../services/storeService';
 import { HOME_ROUTE_BY_ROLE, ROUTES } from '../../utils/constants';
 import { initials } from '../../utils/formatters';
-import ronexLogo from '../../assets/images/ronex-mart-logo.png';
+import miniMartLogo from '../../assets/images/mini-mart-logo.svg';
 
 /**
  * Side-navbar shell for the back-office areas (store dashboard + admin
@@ -133,7 +133,7 @@ export default function DashboardLayout({ variant = 'merchant' }) {
     <div className="dash">
       <aside className={`dash__sidebar ${open ? 'is-open' : ''}`}>
         {/*
-          Brand lockup: the Ronex Mart logo, not the words "DeliveryApp" over a
+          Brand lockup: the Mini Mart logo, not the words "DeliveryApp" over a
           panel name. The arrow glyph and the two text lines were saying the same
           thing twice - the product name belongs in the logo, and the panel name
           is already in the topbar directly opposite, so printing it here as well
@@ -151,8 +151,8 @@ export default function DashboardLayout({ variant = 'merchant' }) {
         >
           <img
             className="dash__brand-logo"
-            src={ronexLogo}
-            alt={`Ronex Mart — ${title}`}
+            src={miniMartLogo}
+            alt={`Mini Mart — ${title}`}
           />
         </Link>
 

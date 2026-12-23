@@ -74,7 +74,7 @@ function PageFallback() {
 function HomeRedirect() {
   const { isAuthenticated, user, runsStore, homeRoute } = useAuth();
 
-  // Signed out -> the staff portal login (the app entry point: Ronex Mart
+  // Signed out -> the staff portal login (the app entry point: Mini Mart
   // login/signup with no navbar). Signed in -> their role home.
   const target = isAuthenticated ? homeRoute : ROUTES.LOGIN;
 
