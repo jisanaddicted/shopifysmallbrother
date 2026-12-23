@@ -84,44 +84,58 @@ export default function AddressPickerMap({ value, onChange, height = 340 }) {
     // Browsers only expose geolocation in secure contexts. Render serves HTTPS,
     // but a deployment opened through an HTTP/custom URL can still look like a
     // permissions problem even when the user granted access on the HTTPS site.
-    if (typeof window !== 'undefined' && !window.isSecureContext) {
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
       setStatus('Location requires a secure HTTPS connection. Open the HTTPS site and try again.');
       return;
     }
 
     setStatus('Finding you…');
 
+    const acceptPosition = (result) => {
+      const point = {
+        lat: Number(result.coords.latitude.toFixed(6)),
+        lng: Number(result.coords.longitude.toFixed(6)),
+        source: 'gps',
+      };
+      setFlyTarget(point);
+      setStatus('Location found — drag the pin to fine-tune it.');
+      onChange?.(point);
+    };
+
+    const showLocationError = (error) => {
+      if (error?.code === 1) {
+        setStatus(
+          'The browser blocked location access for this site. Check this site’s location permission, then try again or drag the pin.',
+        );
+      } else if (error?.code === 2) {
+        setStatus(
+          'Your device could not determine your location. Turn on device location services or drag the pin.',
+        );
+      } else if (error?.code === 3) {
+        setStatus(
+          'Finding your location took too long. Check device location services and try again, or drag the pin.',
+        );
+      } else {
+        setStatus('Could not get your location. Try again or drag the pin to your drop-off point.');
+      }
+    };
+
+    // Start with the quicker network-assisted fix. If the browser cannot find
+    // one, retry with GPS before asking the customer to place the pin manually.
     navigator.geolocation.getCurrentPosition(
-      (result) => {
-        const point = {
-          lat: Number(result.coords.latitude.toFixed(6)),
-          lng: Number(result.coords.longitude.toFixed(6)),
-          source: 'gps',
-        };
-        setFlyTarget(point);
-        setStatus('Location found — drag the pin to fine-tune it.');
-        onChange?.(point);
-      },
+      acceptPosition,
       (error) => {
-        if (error?.code === 1) {
-          setStatus(
-            'The browser blocked location access for this site. Check this site’s location permission, then try again or drag the pin.',
-          );
-        } else if (error?.code === 2) {
-          setStatus(
-            'Your device could not determine your location. Check device location services or drag the pin.',
-          );
-        } else if (error?.code === 3) {
-          setStatus(
-            'Finding your location took too long. Try again or drag the pin to your drop-off point.',
-          );
-        } else {
-          setStatus('Could not get your location. Try again or drag the pin to your drop-off point.');
+        if (error?.code !== 2 && error?.code !== 3) {
+          showLocationError(error);
+          return;
         }
+        setStatus('Trying GPS for your location…');
+        navigator.geolocation.getCurrentPosition(
+          acceptPosition,
+          showLocationError,
+          { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 },
+        );
       },
-      // High accuracy can make the browser wait for a GPS fix indoors. A
-      // network-assisted point is enough to place an order and can be refined
-      // by dragging the map pin.
       { enableHighAccuracy: false, timeout: 20000, maximumAge: 30000 },
     );
   };
