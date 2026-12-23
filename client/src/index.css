@@ -5850,6 +5850,7 @@ ol {
 .treeview__side {
   position: sticky;
   top: 3.2rem;
+  min-height: calc(100vh - 4rem);
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -5960,6 +5961,7 @@ ol {
 
   .treeview__side {
     position: static;
+    min-height: 0;
     max-height: none;
     overflow-y: visible;
     padding-right: 0;
