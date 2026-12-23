@@ -1,5 +1,5 @@
 /**
- * One-time migration: move images already stored as base64 into Cloudinary.
+ * One-time migration: move existing non-Cloudinary images into Cloudinary.
  *
  *   npm --prefix backend run backfill:images            # dry run: reports only
  *   npm --prefix backend run backfill:images -- --apply  # actually upload
@@ -13,7 +13,7 @@
  * src/services/cloudinary.js) - but rows written before that still hold their
  * megabytes, and no amount of new code shrinks an old document.
  *
- * This walks every image field, uploads what is still inline, and replaces it
+ * This walks every image field, uploads every non-Cloudinary value, and replaces it
  * with the URL. What it touches:
  *
  *   Store.logo, Store.image           - header logo and cover
@@ -40,6 +40,7 @@ import Store from '../src/models/Store.js';
 import {
   hostImage,
   imageHostingReady,
+  isCloudinaryUrl,
   isImageDataUrl,
   publicIdFor,
   storeFolder,
@@ -50,31 +51,34 @@ const APPLY = process.argv.includes('--apply');
 
 const inlineBytes = (value) =>
   isImageDataUrl(value) ? Math.floor((value.length * 3) / 4) : 0;
+const needsMigration = (value) => Boolean(String(value || '').trim()) && !isCloudinaryUrl(value);
 
 const kb = (bytes) => `${Math.round(bytes / 1024)}KB`;
 
 /** Counters shared by every field below, so one summary covers the lot. */
-const tally = { migrated: 0, skipped: 0, failures: 0, savedBytes: 0 };
+const tally = { migrated: 0, wouldMigrate: 0, failures: 0, savedBytes: 0 };
 const touchedStores = new Set();
 
 /**
- * Upload one inline value and hand back what should be stored.
+ * Upload one existing image value and hand back what should be stored.
  *
  * Returns the ORIGINAL value on failure, on purpose: a document is only saved
  * once this has succeeded for every one of its images, so a Cloudinary hiccup
  * leaves the old picture intact instead of blanking the field.
  */
 async function migrate(value, folder, publicId) {
-  if (!isImageDataUrl(value)) {
-    if (value) tally.skipped += 1;
+  if (!needsMigration(value)) {
     return value;
   }
+
+  tally.wouldMigrate += 1;
+  tally.savedBytes += inlineBytes(value);
+  if (!APPLY) return value;
 
   try {
     const url = await hostImage(value, { folder, publicId });
     if (!url || url.startsWith('data:')) throw new Error('upload returned no URL');
     tally.migrated += 1;
-    tally.savedBytes += inlineBytes(value);
     return url;
   } catch (err) {
     tally.failures += 1;
@@ -104,41 +108,53 @@ async function main() {
   for (const store of await Store.find({})) {
     let changed = false;
 
-    if (isImageDataUrl(store.logo)) {
-      store.logo = await migrate(
+    if (needsMigration(store.logo)) {
+      const next = await migrate(
         store.logo,
         storeFolder(store._id, 'logo'),
         publicIdFor(store._id, 'logo'),
       );
-      changed = true;
-    } else if (store.logo) {
-      tally.skipped += 1;
+      if (next !== store.logo) changed = true;
+      store.logo = next;
     }
 
-    if (isImageDataUrl(store.image)) {
-      store.image = await migrate(
+    if (needsMigration(store.image)) {
+      const next = await migrate(
         store.image,
         storeFolder(store._id, 'cover'),
         publicIdFor(store._id, 'cover'),
       );
-      changed = true;
-    } else if (store.image) {
-      tally.skipped += 1;
+      if (next !== store.image) changed = true;
+      store.image = next;
     }
 
     const images = { ...(store.categoryImages || {}) };
     for (const [key, value] of Object.entries(images)) {
-      if (!isImageDataUrl(value)) continue;
-      images[key] = await migrate(
+      if (!needsMigration(value)) continue;
+      const next = await migrate(
         value,
         storeFolder(store._id, 'categories'),
         publicIdFor(store._id, 'category', key),
       );
-      changed = true;
+      if (next !== value) changed = true;
+      images[key] = next;
+    }
+
+    const paymentLogos = { ...(store.paymentLogos || {}) };
+    for (const [channel, value] of Object.entries(paymentLogos)) {
+      if (!needsMigration(value)) continue;
+      const next = await migrate(
+        value,
+        storeFolder(store._id, 'payment-logo'),
+        publicIdFor(store._id, 'payment-logo', channel),
+      );
+      if (next !== value) changed = true;
+      paymentLogos[channel] = next;
     }
 
     if (!changed) continue;
     store.categoryImages = images;
+    store.paymentLogos = paymentLogos;
     touchedStores.add(String(store._id));
     console.log(`[backfill] store "${store.name}" (${store.slug})`);
     if (APPLY) await store.save();
@@ -146,12 +162,14 @@ async function main() {
 
   // --- Theme 2 category tree ----------------------------------------------
   for (const node of await CategoryNode.find({})) {
-    if (!isImageDataUrl(node.image)) continue;
-    node.image = await migrate(
+    if (!needsMigration(node.image)) continue;
+    const next = await migrate(
       node.image,
       storeFolder(node.store, 'tree'),
       publicIdFor(node.store, 'node', node._id),
     );
+    if (next === node.image) continue;
+    node.image = next;
     touchedStores.add(String(node.store));
     console.log(`[backfill] tree node "${node.name}"`);
     if (APPLY) await node.save();
@@ -163,17 +181,17 @@ async function main() {
   for (const product of await Product.find({})) {
     let changed = false;
 
-    if (isImageDataUrl(product.image)) {
-      product.image = await migrate(product.image, storeFolder(product.store, 'products'));
-      changed = true;
-    } else if (product.image) {
-      tally.skipped += 1;
+    if (needsMigration(product.image)) {
+      const next = await migrate(product.image, storeFolder(product.store, 'products'));
+      if (next !== product.image) changed = true;
+      product.image = next;
     }
 
     for (const variant of product.variants || []) {
-      if (!isImageDataUrl(variant.image)) continue;
-      variant.image = await migrate(variant.image, storeFolder(product.store, 'products'));
-      changed = true;
+      if (!needsMigration(variant.image)) continue;
+      const next = await migrate(variant.image, storeFolder(product.store, 'products'));
+      if (next !== variant.image) changed = true;
+      variant.image = next;
     }
 
     if (!changed) continue;
@@ -183,8 +201,8 @@ async function main() {
   }
 
   console.log(
-    `\n[backfill] ${tally.migrated} image(s) ${APPLY ? 'moved' : 'would move'} to Cloudinary, ` +
-      `${tally.skipped} already hosted, ${tally.failures} failed`,
+    `\n[backfill] ${APPLY ? tally.migrated : tally.wouldMigrate} image(s) ${APPLY ? 'moved' : 'would move'} to Cloudinary, ` +
+      `${tally.failures} failed`,
   );
   console.log(`[backfill] inline payload ${APPLY ? 'removed from' : 'still in'} the database: ~${kb(tally.savedBytes)}`);
 

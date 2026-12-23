@@ -24,16 +24,17 @@
  *   here, where the client already downscales the file before sending it.
  *
  * - The credentials are PROBED before they are trusted (see `imageHostingReady`),
- * so a typo in `.env` degrades to the old inline behaviour instead of failing
- * every upload. `server.js` prints which mode is live at boot.
+ * and a failed probe disables image writes instead of storing inline data.
+ * `server.js` prints which mode is live at boot.
  *
  * - `public_id` is deterministic (store id + what the picture is), so
  *   re-uploading a logo REPLACES it instead of leaving yesterday's file in the
  *   account forever. `invalidate` makes the replacement visible at the CDN
  *   immediately rather than after the old asset's TTL.
  *
- * - With no credentials configured, `hostImage` returns its input untouched. A
- *   fresh clone without a Cloudinary account keeps working exactly as before.
+ * - Cloudinary is required for image writes. A missing or invalid setup is a
+ *   clear 503; image uploads never silently fall back to database data URLs or
+ *   third-party URLs.
  */
 import { v2 as cloudinary } from 'cloudinary';
 import { config, isCloudinaryConfigured } from '../config/env.js';
@@ -66,6 +67,43 @@ export function isCloudinaryUrl(value) {
     typeof value === 'string' &&
     /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(value)
   );
+}
+
+/** A public HTTP(S) image source that Cloudinary can fetch server-side. */
+export function isRemoteImageUrl(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value.trim());
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+      return false;
+    }
+
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
+      return false;
+    }
+
+    // Reject literal non-public IPv4 addresses. Remote hosts are fetched by
+    // Cloudinary, but allowing these still makes accidental local URLs a bad
+    // source and cannot ever produce a useful hosted product image.
+    const octets = host.split('.').map(Number);
+    if (octets.length === 4 && octets.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)) {
+      const [a, b] = octets;
+      if (
+        a === 0 || a === 10 || a === 127 || a >= 224 ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168)
+      ) return false;
+    }
+
+    // IPv6 literals are not accepted as image sources; a merchant can use a
+    // public hostname instead.
+    if (host.includes(':')) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -118,9 +156,8 @@ function configure() {
  * Configured is not the same as working: a mistyped cloud name or a rotated
  * secret produces a perfectly valid-looking `.env` that fails every upload. So
  * the credentials are PROBED (one `ping`) before they are trusted, once per
- * process, and until that probe succeeds images fall back to the inline
- * behaviour this module replaced. A merchant uploading a logo should never get
- * a 502 because somebody typo'd an environment variable.
+ * process. A merchant uploading a logo gets a clear configuration error rather
+ * than having base64 image data silently written into the database.
  *
  * The probe is lazy and its result cached, so the ordinary path costs nothing
  * after the first call. `server.js` calls it at boot so the operator sees the
@@ -160,7 +197,7 @@ async function probe() {
       (config.cloudinary.apiSecret || '').length < 32;
     console.error(
       `[images] Cloudinary rejected the credentials for cloud "${config.cloudinary.cloudName}": ${detail}. ` +
-        'Images are stored inline, exactly as they were before. ' +
+        'Image uploads are disabled until the credentials are corrected. ' +
         'Copy all three values again from Cloudinary -> the cloud -> "API Keys": ' +
         'the error does not say which one is wrong. ' +
         (secretTooShort
@@ -204,17 +241,18 @@ export async function uploadImage(source, { folder, publicId } = {}) {
       'Image hosting rejected the configured Cloudinary credentials. An administrator needs to check them.',
     );
   }
-  if (!isImageDataUrl(source)) {
+  const value = String(source ?? '').trim();
+  if (!isImageDataUrl(value) && !isRemoteImageUrl(value)) {
     throw new HttpError(
       400,
-      'That image could not be used. Pick a PNG, JPG, WEBP or GIF under 1 MB.',
+      'That image could not be used. Upload a PNG, JPG, WEBP or GIF, or provide a public HTTP(S) image URL.',
     );
   }
 
   configure();
 
   try {
-    return await cloudinary.uploader.upload(source, {
+    return await cloudinary.uploader.upload(value, {
       folder: folder || config.cloudinary.folder,
       resource_type: 'image',
       ...(publicId ? { public_id: publicId, overwrite: true, invalidate: true } : {}),
@@ -253,16 +291,32 @@ export function deliveryUrl(result) {
  * the string to store.
  *
  * - '' stays '' (a cleared picture is still a cleared picture)
- * - a URL stays that URL (product photos are typed in, not uploaded)
- * - a data URL goes to Cloudinary and comes back as a delivery URL
- * - with no credentials, a data URL is returned unchanged: the app still runs,
- *   just without hosted images
+ * - an existing Cloudinary URL stays as-is
+ * - local uploads and public HTTP(S) URLs are uploaded to Cloudinary
+ * - invalid sources or missing Cloudinary configuration are rejected
  */
 export async function hostImage(source, options = {}) {
   const value = String(source ?? '').trim();
   if (!value) return '';
-  if (!isImageDataUrl(value)) return value;
-  if (!(await imageHostingReady())) return value;
+  if (isCloudinaryUrl(value)) return value;
+  if (!isImageDataUrl(value) && !isRemoteImageUrl(value)) {
+    throw new HttpError(
+      400,
+      'That image could not be used. Upload an image file or provide a public HTTP(S) image URL.',
+    );
+  }
+  if (!isCloudinaryConfigured()) {
+    throw new HttpError(
+      503,
+      'Image hosting is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.',
+    );
+  }
+  if (!(await imageHostingReady())) {
+    throw new HttpError(
+      503,
+      'Image hosting rejected the configured Cloudinary credentials. An administrator needs to check them.',
+    );
+  }
 
   return deliveryUrl(await uploadImage(value, options));
 }

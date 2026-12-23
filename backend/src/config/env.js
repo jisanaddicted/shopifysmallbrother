@@ -70,8 +70,8 @@ export const config = {
   // storefront response (see middleware/compress.js). A URL is ~120 bytes, and
   // the browser then caches, decodes and displays the picture as the image it is.
   //
-  // With any of the three MISSING the API behaves exactly as it did before and
-  // keeps the data URL inline, so a fresh clone without credentials still runs.
+  // Image upload routes require all three values and fail with a clear 503
+  // when they are absent. They never store a data URL as a fallback.
   cloudinary: {
     cloudName: String(process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
     apiKey: String(process.env.CLOUDINARY_API_KEY || '').trim(),
@@ -120,9 +120,8 @@ export const isSslcommerzConfigured = () =>
   Boolean(config.sslcommerz.storeId && config.sslcommerz.storePassword);
 
 /**
- * Are the Cloudinary credentials present? Checked on the image write path, so a
- * deployment without them keeps the old inline-data-URL behaviour instead of
- * failing every upload with a confusing error.
+ * Are all Cloudinary credentials present? Image writes require this so media
+ * is never silently stored in MongoDB as base64.
  */
 export const isCloudinaryConfigured = () =>
   Boolean(

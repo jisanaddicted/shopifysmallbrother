@@ -516,9 +516,9 @@ STOREFRONT_CACHE_TTL_MS=1500 npm run dev:backend   # make the stale path reachab
 
 ## Images live in Cloudinary
 
-An image in this app is a **URL in the database, never bytes**. The browser
-downscales the picked file on a canvas and sends a data URL; the API forwards it
-to Cloudinary and stores the URL it gets back
+An image in this app is a **Cloudinary URL in the database, never bytes or a
+third-party URL**. The browser downscales the picked file on a canvas and sends
+a data URL; the API uploads it to Cloudinary and stores the URL it gets back
 (`backend/src/services/cloudinary.js`). That one rule is what removes the
 942KB storefront payload: the same picture that cost ~90KB of JSON as base64 is
 ~120 bytes as a URL, and the browser can then cache it, decode it off the main
@@ -528,7 +528,7 @@ Covered by every image write, all of which funnel through `hostImage`:
 
 | Where | Field |
 | --- | --- |
-| `PATCH /api/stores/mine` | `logo`, `image` (cover) |
+| `PATCH /api/stores/mine` | `logo`, `image` (cover), payment logos |
 | `PUT /api/menu/edit/:storeId/categories/:name/image` | Theme 1 category cards |
 | `PATCH /api/menu/edit/:storeId/tree/:nodeId` | Theme 2 tree cards |
 | `POST /api/products`, `PUT /api/products/:id` | product + variant photos |
@@ -549,16 +549,20 @@ Details worth knowing:
   endpoint anyone can push files into; that is a deliberate production
   follow-up, not a default.
 - **Credentials are probed, not trusted.** `imageHostingReady()` pings Cloudinary
-  once at boot; until that succeeds, images are stored inline exactly as before,
-  and `server.js` prints which mode is live. A typo in `.env` therefore degrades
-  to the old behaviour instead of failing every upload:
+  once at boot. If credentials are missing or the probe fails, image writes are
+  rejected with a clear 503 instead of saving base64 or an external URL to MongoDB.
+  `server.js` prints the current upload mode:
 
   ```
   [images] hosted on Cloudinary (cloud "d9ok", folder "delivery-app")
-  [images] hosting OFF - images are stored inline as base64 (check CLOUDINARY_* in backend/.env)
+  [images] uploads disabled - configure CLOUDINARY_* in backend/.env before uploading images
   ```
 
 Set them in `backend/.env` (git-ignored); `.env.example` documents the names.
+Public image URLs submitted by the product editor are also imported into
+Cloudinary, so the database receives the Cloudinary delivery URL. Local static
+assets shipped with the frontend (such as interface icons) remain part of the
+frontend build; this upload system handles merchant and catalogue media.
 
 ### Payment logos (the Theme tab)
 
@@ -600,11 +604,12 @@ contract statically, and `backend/scripts/livePaymentLogos.mjs` exercises the
 whole thing against a running server (it uploads, asserts the merge, checks the
 closed key set, then cleans up after itself).
 
-### Moving images that are already inline
+### Moving existing images to Cloudinary
 
 Code only affects new uploads - rows written before it still hold their
 megabytes, and no new code shrinks an old document. The backfill walks every
-image field and replaces each inline value with its hosted URL:
+image field and uploads each non-Cloudinary value to Cloudinary before replacing
+it with the hosted URL. The dry run makes no Cloudinary or database writes:
 
 ```bash
 npm --prefix backend run backfill:images            # dry run: reports, writes nothing

@@ -63,7 +63,7 @@ async function start() {
       console.warn('[api] storefront warm-up skipped:', err.message);
     });
 
-  /* Say out loud, at boot, whether images are hosted or inline.
+  /* Say out loud, at boot, whether images can be hosted.
    *
    * Silently storing pictures inline because the Cloudinary credentials are
    * wrong would look exactly like "it works" while quietly reintroducing the
@@ -75,7 +75,7 @@ async function start() {
       console.log(
         ready
           ? `[images] hosted on Cloudinary (cloud "${appConfig.cloudinary.cloudName}", folder "${appConfig.cloudinary.folder}")`
-          : '[images] hosting OFF - images are stored inline as base64 (check CLOUDINARY_* in backend/.env)',
+          : '[images] uploads disabled - configure CLOUDINARY_* in backend/.env before uploading images',
       );
     })
     .catch(() => {});

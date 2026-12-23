@@ -4,6 +4,13 @@ import Product from './models/Product.js';
 import Store from './models/Store.js';
 import StoreRider from './models/StoreRider.js';
 import User from './models/User.js';
+import {
+  hostImage,
+  imageHostingReady,
+  isCloudinaryUrl,
+  publicIdFor,
+  storeFolder,
+} from './services/cloudinary.js';
 import { ROLES, STORE_MEMBER_ROLES, STORE_RIDER_STATUS } from './utils/constants.js';
 
 /**
@@ -229,15 +236,6 @@ export async function seedDemoData() {
     );
 
     if (existing) {
-      // Backfill the demo image on older rows without replacing a merchant's
-      // own image. This lets `npm run seed` populate an empty catalogue image
-      // field while preserving any image already chosen in the dashboard.
-      if (spec.image && !existing.image) {
-        existing.image = spec.image;
-        await existing.save();
-        summary.products.imaged += 1;
-      }
-
       existing.name = spec.name;
       existing.phone = spec.phone;
       existing.role = spec.role;
@@ -297,12 +295,31 @@ export async function seedDemoData() {
   }
 
   // --- catalogue ------------------------------------------------------------
+  const canHostImages = await imageHostingReady();
   for (const spec of DEMO_PRODUCTS) {
     const { storeSlug, ...fields } = spec;
     const store = storeSlug ? storesBySlug.get(storeSlug) : null;
     const existing = await Product.findOne({ name: spec.name });
 
     if (existing) {
+      // Demo photos are stored only after Cloudinary returns a delivery URL.
+      // Existing merchant edits that already use Cloudinary are left alone.
+      if (canHostImages && spec.image && existing.image && !isCloudinaryUrl(existing.image)) {
+        existing.image = await hostImage(existing.image, {
+          folder: storeFolder(existing.store || store?._id, 'products'),
+          publicId: publicIdFor(existing.store || store?._id, 'demo-product', existing.name),
+        });
+        await existing.save();
+        summary.products.imaged += 1;
+      } else if (canHostImages && spec.image && !existing.image && store) {
+        existing.image = await hostImage(spec.image, {
+          folder: storeFolder(store._id, 'products'),
+          publicId: publicIdFor(store._id, 'demo-product', spec.name),
+        });
+        await existing.save();
+        summary.products.imaged += 1;
+      }
+
       // Never steal a product that was deliberately assigned elsewhere.
       if (store && !existing.store) {
         existing.store = store._id;
@@ -322,7 +339,13 @@ export async function seedDemoData() {
       continue;
     }
 
-    await Product.create({ ...fields, store: store?._id ?? null });
+    const image = canHostImages && fields.image && store
+      ? await hostImage(fields.image, {
+          folder: storeFolder(store._id, 'products'),
+          publicId: publicIdFor(store._id, 'demo-product', spec.name),
+        })
+      : '';
+    await Product.create({ ...fields, image, store: store?._id ?? null });
     summary.products.created += 1;
   }
 
