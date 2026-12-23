@@ -1045,6 +1045,7 @@ ol {
      own gap, because there the cells are separated by design. */
   column-gap: 0;
   padding: 0.7rem 0.25rem;
+  border-bottom: 1px solid #000;
 }
 
 .store-header__brand {
@@ -5852,6 +5853,8 @@ ol {
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-right: 0.8rem;
+  border-right: 1px solid #000;
 }
 
 .treeview__main {
@@ -5959,6 +5962,8 @@ ol {
     position: static;
     max-height: none;
     overflow-y: visible;
+    padding-right: 0;
+    border-right: 0;
   }
 
   .catside__list {
