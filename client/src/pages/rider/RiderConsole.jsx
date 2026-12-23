@@ -12,6 +12,7 @@ import {
 } from '../../utils/constants';
 import { formatCurrency, formatDateTime, formatStatus } from '../../utils/formatters';
 import { ANY_DATE, DATE_OPTIONS, dateWindow } from '../../utils/dateWindow';
+import { findVariant } from '../../utils/variants';
 
 // Never send a GPS ping more often than this (milliseconds).
 const PING_INTERVAL_MS = 4000;
@@ -54,6 +55,83 @@ const DEFAULT_DATE_FILTER = 'today';
  *  over even though the rider never set that status themselves. */
 const isClosed = (status) => CLOSED_STATUSES.includes(status);
 
+/** The order lines riders need when collecting a delivery. */
+function OrderPickList({ order }) {
+  const rows = (order?.items || [])
+    .map((item) => ({
+      ...item,
+      quantity: Number(item.quantity) || 0,
+      variantTitle: item.variantTitle || '',
+      rack: String(item.product?.rack || '').trim(),
+      shelf: String(item.product?.shelf || '').trim(),
+      category: item.product?.category || '',
+      image: findVariant(item.product, item.variant)?.image || item.product?.image || '',
+      known: Boolean(item.product),
+    }))
+    .sort((a, b) => {
+      if (!a.rack && b.rack) return 1;
+      if (a.rack && !b.rack) return -1;
+      const rackOrder = a.rack.localeCompare(b.rack, undefined, { numeric: true });
+      if (rackOrder) return rackOrder;
+      const shelfOrder = a.shelf.localeCompare(b.shelf, undefined, { numeric: true });
+      return shelfOrder || String(a.name).localeCompare(String(b.name));
+    });
+  const totalUnits = rows.reduce((sum, row) => sum + row.quantity, 0);
+
+  return (
+    <section className="panel picklist">
+      <div className="panel__header picklist__head">
+        <div>
+          <h2 className="panel__title">Pick list</h2>
+          <p className="muted small picklist__sub">Items in this order</p>
+        </div>
+        <div className="picklist__counts">
+          <span className="chip">{rows.length} line{rows.length === 1 ? '' : 's'}</span>
+          <span className="chip">{totalUnits} item{totalUnits === 1 ? '' : 's'}</span>
+        </div>
+      </div>
+
+      {rows.length ? (
+        <ul className="picklist__rows">
+          {rows.map((row, index) => (
+            <li className="pickrow" key={`${row.name}-${index}`}>
+              <span className="pickrow__step" aria-hidden="true">{index + 1}</span>
+              {row.image ? (
+                <img className="pickrow__thumb" src={row.image} alt="" loading="lazy" width="48" height="48" />
+              ) : (
+                <span className="pickrow__thumb pickrow__thumb--empty" aria-hidden="true">🛍️</span>
+              )}
+              <div className="pickrow__body">
+                <div className="pickrow__main">
+                  <h3 className="pickrow__name">{row.name}</h3>
+                  {row.variantTitle || row.category ? (
+                    <p className="pickrow__sub">{[row.variantTitle, row.category].filter(Boolean).join(' · ')}</p>
+                  ) : null}
+                </div>
+                <div className="pickrow__side">
+                  <span className="pickrow__qty" title={`${row.quantity} ordered`}>
+                    <strong>{row.quantity}</strong><span>ordered</span>
+                  </span>
+                  <div className="pickrow__tags">
+                    {!row.known ? (
+                      <span className="tag tag--danger">Removed from catalogue</span>
+                    ) : row.rack || row.shelf ? (
+                      <>
+                        {row.rack ? <span className="tag tag--rack">Rack {row.rack}</span> : null}
+                        {row.shelf ? <span className="tag tag--shelf">Shelf {row.shelf}</span> : null}
+                      </>
+                    ) : <span className="tag tag--warn">No location</span>}
+                  </div>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">This order has no items to collect.</p>}
+    </section>
+  );
+}
+
 /** "In progress" is a group of statuses, not one, so it is matched by hand. */
 const matchesStatus = (status, statusFilter) => {
   if (statusFilter === ALL_STATUSES) return true;
@@ -73,6 +151,7 @@ export default function RiderConsole() {
   // Store features: invitations, the unclaimed pool, my stores.
   const [requests, setRequests] = useState([]);
   const [pool, setPool] = useState([]);
+  const [poolPreviewId, setPoolPreviewId] = useState(null);
   const [myStores, setMyStores] = useState([]);
   const [poolBusy, setPoolBusy] = useState(false);
 
@@ -115,6 +194,8 @@ export default function RiderConsole() {
 
   const activeOrder =
     orders.find((order) => (order._id || order.id) === activeId) || null;
+  const poolPreview =
+    pool.find((order) => (order._id || order.id) === poolPreviewId) || null;
 
   // The list as the filters leave it. A date filter only ever *hides* orders -
   // the selection and the detail pane are left alone, so narrowing the list
@@ -525,9 +606,6 @@ export default function RiderConsole() {
         <section className="panel">
           <div className="panel__header">
             <h2 className="panel__title">Available deliveries</h2>
-            <span className="muted small">
-              Unclaimed orders from your stores — take one to start.
-            </span>
           </div>
 
           <ul className="rider-list">
@@ -544,19 +622,30 @@ export default function RiderConsole() {
                       {order.address?.line1 || 'No address'} ·{' '}
                       {order.items?.length || 0} item(s)
                     </span>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={poolBusy}
-                      onClick={() => claim(id)}
-                    >
-                      Take delivery
-                    </button>
+                    <span className="button-row">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-expanded={poolPreviewId === id}
+                        onClick={() => setPoolPreviewId((current) => current === id ? null : id)}
+                      >
+                        {poolPreviewId === id ? 'Hide pick list' : 'View pick list'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={poolBusy}
+                        onClick={() => claim(id)}
+                      >
+                        Take delivery
+                      </button>
+                    </span>
                   </div>
                 </li>
               );
             })}
           </ul>
+          {poolPreview ? <OrderPickList order={poolPreview} /> : null}
         </section>
       ) : null}
 
@@ -783,6 +872,8 @@ export default function RiderConsole() {
                 </p>
               </section>
             ) : null}
+
+            {activeOrder ? <OrderPickList order={activeOrder} /> : null}
           </div>
         </div>
       )}
