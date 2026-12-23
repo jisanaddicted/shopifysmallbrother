@@ -3,7 +3,6 @@ import { Link, useParams, useLocation } from 'react-router-dom';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ProductCard from '../../components/store/ProductCard';
 import StoreHeader from '../../components/storefront/StoreHeader';
-import StoreNav from '../../components/storefront/StoreNav';
 import StoreSearchBar from '../../components/storefront/StoreSearchBar';
 import StoreMenuDrawer from '../../components/storefront/StoreMenuDrawer';
 import CategoryRail from '../../components/storefront/CategoryRail';
@@ -365,8 +364,6 @@ export default function ShopPage() {
            never open an empty drawer. */
         onMenuClick={menu.length ? () => setNavOpen(true) : undefined}
       />
-      {store ? <StoreNav menu={menu} /> : null}
-
       {/*
         The prominent search. It sits directly under the store's own header and
         nav, above the category filter, because searching is the main way into
