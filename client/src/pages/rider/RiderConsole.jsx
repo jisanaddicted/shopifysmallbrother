@@ -342,11 +342,20 @@ export default function RiderConsole() {
       const claimed = await storeService.claimOrder(orderId);
       const newId = claimed?._id || claimed?.id || orderId;
 
-      // Reload both lists, then jump straight to the claimed order.
-      await loadOrders();
-      setPool((prev) => prev.filter((o) => (o._id || o.id) !== orderId));
+      // Keep the currently selected delivery in place and add this one to the
+      // rider's assigned queue. Claiming another order must not replace or
+      // hide deliveries already assigned to this rider.
+      if (claimed) {
+        setOrders((prev) => [
+          claimed,
+          ...prev.filter((order) => (order._id || order.id) !== newId),
+        ]);
+      }
       setActiveId(newId);
       clearNewOrder(orderId);
+      // Refresh the pool from the server so any other available deliveries
+      // remain immediately claimable after this one is accepted.
+      await loadExtras();
     } catch (err) {
       setError(err.message || 'Could not take that delivery.');
       loadExtras();
