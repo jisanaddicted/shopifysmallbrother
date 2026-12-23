@@ -256,6 +256,16 @@ async function applyStatus(order, status, { note = '', by = null } = {}) {
 
   await order.save();
 
+  // Once the rider marks the delivery delivered (or it is otherwise closed),
+  // free the rider to take another order. The customer may confirm receipt
+  // afterwards; the rider has already completed their part.
+  if (CLOSED_STATUSES.includes(status) && order.rider) {
+    await User.updateOne(
+      { _id: order.rider, activeDelivery: order._id },
+      { $set: { activeDelivery: null } },
+    );
+  }
+
   emitOrderStatusUpdated(order._id, status, note);
   return order;
 }
@@ -872,6 +882,17 @@ export const claimOrder = asyncHandler(async (req, res) => {
     );
   }
 
+  const currentDelivery = await Order.findOne({
+    rider: req.user._id,
+    status: { $nin: CLOSED_STATUSES },
+  }).select('_id');
+  if (currentDelivery) {
+    throw new HttpError(
+      409,
+      `Complete your current delivery (#${String(currentDelivery._id).slice(-6).toUpperCase()}) before taking another. Mark it delivered first.`,
+    );
+  }
+
   // Only riders bound to the owning store may take it.
   if (existing.store) {
     const bound = await isBoundToStore(req.user._id, existing.store);
@@ -880,41 +901,69 @@ export const claimOrder = asyncHandler(async (req, res) => {
     }
   }
 
-  const claimed = await Order.findOneAndUpdate(
-    {
-      _id: existing._id,
-      rider: null,
-      status: { $nin: CLOSED_STATUSES },
-    },
-    {
+  // Compare-and-set on the rider document closes the race where two tabs
+  // accept different orders before either order becomes visible in the query
+  // above. The lock is released if the order claim itself fails.
+  const riderLock = await User.findOneAndUpdate(
+    { _id: req.user._id, activeDelivery: null },
+    { $set: { activeDelivery: existing._id } },
+    { new: true },
+  ).select('_id');
+  if (!riderLock) {
+    throw new HttpError(
+      409,
+      'Complete your current delivery and mark it delivered before taking another.',
+    );
+  }
+
+  let claimed;
+  try {
+    claimed = await Order.findOneAndUpdate(
+      {
+        _id: existing._id,
+        rider: null,
+        status: { $nin: CLOSED_STATUSES },
+      },
+      {
       // Claiming IS accepting the delivery, so the order must move forward
       // too. Previously only `rider` was set and `status` stayed `pending`,
       // which is why the merchant dashboard kept showing the old status
       // after a rider accepted. A `pending` order becomes `confirmed`;
       // anything further along keeps its status.
-      $set: {
-        rider: req.user._id,
-        status:
-          existing.status === ORDER_STATUS.PENDING
-            ? ORDER_STATUS.CONFIRMED
-            : existing.status,
-      },
-      $push: {
-        statusHistory: {
+        $set: {
+          rider: req.user._id,
           status:
             existing.status === ORDER_STATUS.PENDING
               ? ORDER_STATUS.CONFIRMED
-              : existing.status || ORDER_STATUS.PENDING,
-          note: `${req.user.name || 'A rider'} took this delivery`,
-          by: req.user._id,
-          at: new Date(),
+              : existing.status,
+        },
+        $push: {
+          statusHistory: {
+            status:
+              existing.status === ORDER_STATUS.PENDING
+                ? ORDER_STATUS.CONFIRMED
+                : existing.status || ORDER_STATUS.PENDING,
+            note: `${req.user.name || 'A rider'} took this delivery`,
+            by: req.user._id,
+            at: new Date(),
+          },
         },
       },
-    },
-    { new: true },
-  ).populate(ORDER_POPULATE);
+      { new: true },
+    ).populate(ORDER_POPULATE);
+  } catch (err) {
+    await User.updateOne(
+      { _id: req.user._id, activeDelivery: existing._id },
+      { $set: { activeDelivery: null } },
+    );
+    throw err;
+  }
 
   if (!claimed) {
+    await User.updateOne(
+      { _id: req.user._id, activeDelivery: existing._id },
+      { $set: { activeDelivery: null } },
+    );
     throw new HttpError(409, 'Sorry, another rider just took that order.');
   }
 

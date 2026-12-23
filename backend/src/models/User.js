@@ -59,6 +59,15 @@ const userSchema = new mongoose.Schema(
     // Riders only: order assignment skips riders who have toggled themselves off.
     isAvailable: { type: Boolean, default: true },
 
+    // Riders only: atomic claim lock so a rider cannot accept another delivery
+    // before the current one reaches a terminal status.
+    activeDelivery: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Order',
+      default: null,
+      select: false,
+    },
+
     // Riders only: last position seen from the socket.
     location: { type: pointSchema, default: undefined },
   },

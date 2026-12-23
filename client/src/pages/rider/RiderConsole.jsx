@@ -140,12 +140,21 @@ const matchesStatus = (status, statusFilter) => {
 };
 
 export default function RiderConsole() {
-  const { broadcastLocation, joinOrder, leaveOrder, connected, newOrders, clearNewOrder } = useSocket();
+  const {
+    broadcastLocation,
+    joinOrder,
+    leaveOrder,
+    connected,
+    newOrders,
+    statusUpdates,
+    clearNewOrder,
+  } = useSocket();
 
   const [orders, setOrders] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [claimWarning, setClaimWarning] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Store features: invitations, the unclaimed pool, my stores.
@@ -194,6 +203,10 @@ export default function RiderConsole() {
 
   const activeOrder =
     orders.find((order) => (order._id || order.id) === activeId) || null;
+  const activeDelivery = orders.find((order) => {
+    const id = order._id || order.id;
+    return !isClosed(statusUpdates[id]?.status || order.status);
+  }) || null;
   const poolPreview =
     pool.find((order) => (order._id || order.id) === poolPreviewId) || null;
 
@@ -335,8 +348,18 @@ export default function RiderConsole() {
 
   // --- Take a delivery from the pool ----------------------------------------
   const claim = async (orderId) => {
+    const currentId = activeDelivery?._id || activeDelivery?.id;
+    if (activeDelivery && currentId !== orderId) {
+      setClaimWarning(
+        `Complete delivery #${String(currentId).slice(-6).toUpperCase()} and mark it delivered before taking another order.`,
+      );
+      setError('');
+      return;
+    }
+
     setPoolBusy(true);
     setError('');
+    setClaimWarning('');
 
     try {
       const claimed = await storeService.claimOrder(orderId);
@@ -357,7 +380,11 @@ export default function RiderConsole() {
       // remain immediately claimable after this one is accepted.
       await loadExtras();
     } catch (err) {
-      setError(err.message || 'Could not take that delivery.');
+      if (err.message?.startsWith('Complete your current delivery')) {
+        setClaimWarning(err.message);
+      } else {
+        setError(err.message || 'Could not take that delivery.');
+      }
       loadExtras();
     } finally {
       setPoolBusy(false);
@@ -506,6 +533,9 @@ export default function RiderConsole() {
       </header>
 
       {error ? <p className="alert alert--danger">{error}</p> : null}
+      {claimWarning ? (
+        <p className="alert alert--warn" role="alert">{claimWarning}</p>
+      ) : null}
 
       {/* --- Invitations from stores/admins ----------------------------------- */}
       {requests.length > 0 ? (
