@@ -155,6 +155,16 @@ export default function CategoryPage() {
         itemCount={itemCount}
         user={user}
         onCartClick={openCart}
+        searchBar={(
+          <StoreSearchBar
+            products={visible}
+            value={search}
+            onChange={setSearch}
+            resultCount={visible.length}
+            placeholder={`Search ${category}...`}
+            slug={slug}
+          />
+        )}
       />
 
       {/* The same slider, so the shopper can cross to another category without
@@ -201,15 +211,6 @@ export default function CategoryPage() {
             </p>
           </div>
         </header>
-
-        <StoreSearchBar
-          products={visible}
-          value={search}
-          onChange={setSearch}
-          resultCount={visible.length}
-          placeholder={`Search ${category}…`}
-          slug={slug}
-        />
 
         {visible.length === 0 ? (
           <p className="empty">

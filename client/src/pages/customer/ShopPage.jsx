@@ -350,6 +350,17 @@ export default function ShopPage() {
         itemCount={itemCount}
         user={user}
         onCartClick={openCart}
+        searchBar={(
+          <StoreSearchBar
+            products={inCategory}
+            value={search}
+            onChange={setSearch}
+            inputRef={searchRef}
+            resultCount={searchMatched.length}
+            placeholder={`Search ${store?.name || 'this store'}...`}
+            slug={slug}
+          />
+        )}
         /* Only offer the menu button when the store actually has a menu, so we
            never open an empty drawer. */
         onMenuClick={menu.length ? () => setNavOpen(true) : undefined}
@@ -364,18 +375,7 @@ export default function ShopPage() {
         made it read as one of two filters rather than as the store's front
         door.
       */}
-      <StoreSearchBar
-        products={inCategory}
-        value={search}
-        onChange={setSearch}
-        inputRef={searchRef}
-        resultCount={searchMatched.length}
-        placeholder={`Search ${store?.name || 'this store'}…`}
-        /* So tapping a product suggestion opens that product, rather than only
-           narrowing whatever is on screen - which on Theme 2 is one node's
-           shelf, and so often nothing at all. */
-        slug={slug}
-      />
+      
 
       {/*
         The "browse freely, sign in if you want history" notice used to sit

@@ -7607,3 +7607,46 @@ ol {
   }
 }
 
+/* The storefront search sits between the brand and header actions. */
+.store-header--search {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  column-gap: clamp(0.8rem, 2vw, 2rem);
+}
+.store-header__search {
+  grid-column: 3;
+  min-width: 0;
+  width: 100%;
+}
+.store-header__search .store-search {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.store-header__search .store-search__field {
+  min-height: 42px;
+  padding: 0.15rem 0.8rem;
+}
+.store-header__search .store-search__input {
+  padding: 0.35rem 0;
+  font-size: 0.96rem;
+}
+
+@media (max-width: 768px) {
+  .store-header--search {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    row-gap: 0.55rem;
+  }
+  .store-header--search .store-header__brand { grid-column: 1; grid-row: 1; }
+  .store-header--search .store-header__identity { grid-column: 2; grid-row: 1; }
+  .store-header--search .store-header__actions { grid-column: 3; grid-row: 1; }
+  .store-header--search .store-header__search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .store-header__search .store-search__field {
+    min-height: 40px;
+    padding: 0.12rem 0.7rem;
+  }
+  .store-header__search .store-search__input { padding: 0.28rem 0; }
+}
+

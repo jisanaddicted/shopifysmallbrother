@@ -52,6 +52,7 @@ export default function StoreHeader({
   user,
   onCartClick,
   onMenuClick,
+  searchBar = null,
 }) {
   const [logoBroken, setLogoBroken] = useState(false);
   const location = useLocation();
@@ -71,7 +72,7 @@ export default function StoreHeader({
   };
 
   return (
-    <header className="store-header">
+    <header className={`store-header${searchBar ? ' store-header--search' : ''}`}>
       {/* Cell 1: the phone-only menu button. Empty on a desktop, where the nav
           bar below the header is the navigation - and the CSS leans on that
           emptiness to keep the logo hard against the left edge. */}
@@ -120,6 +121,10 @@ export default function StoreHeader({
           </>
         )}
       </div>
+
+      {searchBar ? (
+        <div className="store-header__search">{searchBar}</div>
+      ) : null}
 
       <div className="store-header__actions">
         <button
