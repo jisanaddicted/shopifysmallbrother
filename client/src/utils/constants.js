@@ -550,6 +550,8 @@ export const SOCKET_EVENTS = {
   ORDER_STATUS_UPDATED: 'order:status:updated',
   // Fired the moment an order lands: riders bound to that store hear it live.
   ORDER_NEW: 'order:new',
+  // Store owners and staff use this for claims and status changes.
+  ORDER_STORE_UPDATED: 'order:store:updated',
   SERVER_ERROR: 'server:error',
 };
 

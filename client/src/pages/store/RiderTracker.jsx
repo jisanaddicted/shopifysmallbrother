@@ -98,6 +98,7 @@ export default function RiderTracker() {
     getRiderLocation,
     statusUpdates,
     newOrders,
+    storeUpdates,
   } = useSocket();
 
   // The session's store list - `[{ store, role }]`, owner-owned first.
@@ -190,15 +191,19 @@ export default function RiderTracker() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // A delivery accepted, advanced or delivered elsewhere means the board on
-  // this page is stale, so re-read it - the same live ping the merchant
-  // dashboard uses. The ref starts null so mounting does not double-fetch.
+  // A newly placed order refreshes this board. Status changes and claims use
+  // the separate store-update event below. The ref starts null so mounting
+  // does not double-fetch.
   const pingCountRef = useRef(null);
   useEffect(() => {
     const count = Object.keys(newOrders || {}).length;
     if (pingCountRef.current !== null && count > pingCountRef.current) load();
     pingCountRef.current = count;
   }, [newOrders, load]);
+
+  useEffect(() => {
+    if (Object.keys(storeUpdates || {}).length) load();
+  }, [storeUpdates, load]);
 
   // Patch statuses that arrive over the socket before the re-fetch lands.
   useEffect(() => {

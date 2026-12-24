@@ -254,13 +254,13 @@ export function emitOrderStatusUpdated(orderId, status, note = '') {
 }
 
 /**
- * Real-time "an order just arrived" ping.
+ * Real-time store order notification.
  *
  * Given the store the order belongs to, this finds every member whose binding
  * to that store is active - delivery riders AND store admins - and pings all of
- * their open sockets. The payload is a preview only: the rider's console
- * re-fetches /orders/pool and the merchant dashboard re-fetches
- * /orders/store/mine for the truth.
+ * their open sockets. New orders use order:new; claims and status changes use
+ * order:store:updated so they can refresh store views without appearing as
+ * fresh claimable work in the rider console.
  *
  * Members who are offline simply miss the ping; the fetched lists are the
  * fallback, which is also why unbinding and claim-free pool access are never
@@ -297,11 +297,15 @@ export async function notifyStoreMembers(storeId, payload) {
 
   if (targets.size === 0) return;
 
-  io.to([...targets]).emit(SOCKET_EVENTS.ORDER_NEW, {
-    storeId: String(storeId),
-    ...payload,
-    at: Date.now(),
-  });
+  const isNewOrder = payload.kind === 'new';
+  io.to([...targets]).emit(
+    isNewOrder ? SOCKET_EVENTS.ORDER_NEW : SOCKET_EVENTS.ORDER_STORE_UPDATED,
+    {
+      storeId: String(storeId),
+      ...payload,
+      at: Date.now(),
+    },
+  );
 }
 
 export { roomFor };

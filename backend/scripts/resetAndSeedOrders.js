@@ -78,6 +78,7 @@ const value = (name, fallback = null) => {
 
 const APPLY = flag('apply');
 const ALL_STORES = flag('all-stores');
+const PENDING_UNASSIGNED = flag('pending-unassigned');
 const COUNT = Math.max(1, Number.parseInt(value('count', '50'), 10) || 50);
 const RNG_SEED = Number.parseInt(value('seed', '20261002'), 10) || 20261002;
 const STORE_ARG = value('store', process.env.STORE_ID || process.env.STORE_SLUG || null);
@@ -931,6 +932,28 @@ async function main() {
     }
   }
 
+  // Rider-console testing needs a clean claim pool: every generated order is
+  // pending and unassigned, with no historical delivery stages left over from
+  // the realistic shift builders above.
+  if (PENDING_UNASSIGNED) {
+    for (const doc of docs) {
+      doc.status = ORDER_STATUS.PENDING;
+      doc.rider = null;
+      doc.statusHistory = [{
+        status: ORDER_STATUS.PENDING,
+        note: 'Seeded as a new unassigned order',
+        at: doc.createdAt,
+        by: null,
+      }];
+      doc.deliveredAt = null;
+      doc.failedAt = null;
+      doc.failedReason = null;
+      doc.retryCount = 0;
+      doc.riderLocation = undefined;
+      doc.cancelReason = '';
+    }
+  }
+
   // Validate against the real schema BEFORE deleting anything. A typo in a
   // status or a missing required field is a five-second failure here, and a
   // half-wiped store if it is left to insertMany.
@@ -964,6 +987,19 @@ async function main() {
 
   const { deletedCount } = await Order.deleteMany(scope);
   console.log(`[seed] deleted  ${deletedCount} order(s)`);
+
+  if (PENDING_UNASSIGNED) {
+    const riderIds = riders.map((rider) => rider._id);
+    const lockScope = ALL_STORES
+      ? { activeDelivery: { $ne: null } }
+      : { _id: { $in: riderIds } };
+    const cleared = await User.updateMany(lockScope, {
+      $set: { activeDelivery: null },
+    });
+    console.log(
+      `[seed] cleared active-delivery locks for ${cleared.modifiedCount} rider(s)`,
+    );
+  }
 
   // `ordered: true` on purpose: a duplicate transactionId must stop the insert
   // rather than half-succeed, because the unique partial index exists precisely

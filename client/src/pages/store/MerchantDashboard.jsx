@@ -34,7 +34,7 @@ const isSameStore = (a, b) => {
 
 export default function MerchantDashboard() {
   const { refreshSession, stores: sessionStores } = useAuth();
-  const { newOrders, statusUpdates } = useSocket();
+  const { newOrders, storeUpdates, statusUpdates } = useSocket();
   const storeIdRef = useRef(null);
 
   const [store, setStore] = useState(null);
@@ -237,8 +237,8 @@ export default function MerchantDashboard() {
 
   // Live-refresh without a manual click, so "rider accepted but status still
   // shows old / undefined" can never go stale on screen:
-  //  - `order:new` now also fires when a rider claims or advances an order
-  //    (server pings the store owner + members), so re-fetch orders + roster.
+  //  - `order:store:updated` fires when a rider claims or advances an order,
+  //    so re-fetch orders + roster without treating it as new work.
   //  - `order:status:updated` patches the visible row immediately even before
   //    the re-fetch lands.
   const refreshOrders = useCallback(async () => {
@@ -265,6 +265,10 @@ export default function MerchantDashboard() {
     if (count > newOrderCountRef.current) refreshOrders();
     newOrderCountRef.current = count;
   }, [newOrders, refreshOrders]);
+
+  useEffect(() => {
+    if (Object.keys(storeUpdates || {}).length) refreshOrders();
+  }, [storeUpdates, refreshOrders]);
 
   useEffect(() => {
     const entries = Object.entries(statusUpdates || {});

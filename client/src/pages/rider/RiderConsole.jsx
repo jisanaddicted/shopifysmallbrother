@@ -146,6 +146,7 @@ export default function RiderConsole() {
     leaveOrder,
     connected,
     newOrders,
+    storeUpdates,
     statusUpdates,
     clearNewOrder,
   } = useSocket();
@@ -338,6 +339,10 @@ export default function RiderConsole() {
     if (count > pingCountRef.current) loadExtras();
     pingCountRef.current = count;
   }, [newOrders, loadExtras]);
+
+  useEffect(() => {
+    if (Object.keys(storeUpdates).length) loadExtras();
+  }, [storeUpdates, loadExtras]);
 
   // What the notification bell should render, newest first.
   const newOrderEntries = Object.entries(newOrders).sort(

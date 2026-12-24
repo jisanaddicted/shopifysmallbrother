@@ -30,6 +30,8 @@ export function SocketProvider({ children }) {
   const [statusUpdates, setStatusUpdates] = useState({});
   // { [orderId]: { storeName, at } } - live "a new order just landed" pings
   const [newOrders, setNewOrders] = useState({});
+  // { [orderId]: { kind, status, at } } - non-new store order updates
+  const [storeUpdates, setStoreUpdates] = useState({});
 
   const socketRef = useRef(null);
 
@@ -72,12 +74,22 @@ export function SocketProvider({ children }) {
     // "An order just landed for one of your stores" - the rider console
     // surfaces this as an accept prompt and refreshes the pool.
     const handleNewOrder = (payload = {}) => {
-      const { orderId, storeName } = payload;
-      if (!orderId) return;
+      const { orderId, storeName, kind } = payload;
+      if (!orderId || (kind && kind !== 'new')) return;
 
       setNewOrders((prev) => ({
         ...prev,
         [orderId]: { storeName: storeName || 'a store', at: Date.now() },
+      }));
+    };
+
+    const handleStoreUpdate = (payload = {}) => {
+      const { orderId, kind, status } = payload;
+      if (!orderId) return;
+
+      setStoreUpdates((prev) => ({
+        ...prev,
+        [orderId]: { kind: kind || 'status', status: status || null, at: Date.now() },
       }));
     };
 
@@ -96,6 +108,7 @@ export function SocketProvider({ children }) {
     socket.on(SOCKET_EVENTS.RIDER_LOCATION_UPDATED, handleRiderLocation);
     socket.on(SOCKET_EVENTS.ORDER_STATUS_UPDATED, handleStatusUpdated);
     socket.on(SOCKET_EVENTS.ORDER_NEW, handleNewOrder);
+    socket.on(SOCKET_EVENTS.ORDER_STORE_UPDATED, handleStoreUpdate);
     socket.on(SOCKET_EVENTS.SERVER_ERROR, handleServerError);
 
     if (socket.connected) handleConnect();
@@ -107,6 +120,7 @@ export function SocketProvider({ children }) {
       socket.off(SOCKET_EVENTS.RIDER_LOCATION_UPDATED, handleRiderLocation);
       socket.off(SOCKET_EVENTS.ORDER_STATUS_UPDATED, handleStatusUpdated);
       socket.off(SOCKET_EVENTS.ORDER_NEW, handleNewOrder);
+      socket.off(SOCKET_EVENTS.ORDER_STORE_UPDATED, handleStoreUpdate);
       socket.off(SOCKET_EVENTS.SERVER_ERROR, handleServerError);
     };
   };
@@ -174,6 +188,7 @@ export function SocketProvider({ children }) {
       riderLocations,
       statusUpdates,
       newOrders,
+      storeUpdates,
       clearNewOrder,
       getRiderLocation,
       joinOrder,
@@ -187,6 +202,7 @@ export function SocketProvider({ children }) {
       riderLocations,
       statusUpdates,
       newOrders,
+      storeUpdates,
       clearNewOrder,
       getRiderLocation,
       joinOrder,

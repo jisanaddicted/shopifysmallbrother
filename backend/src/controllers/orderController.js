@@ -545,6 +545,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   // pinged immediately and can accept (claim) the delivery from their console.
   if (order.store) {
     notifyStoreMembers(order.store._id || order.store, {
+      kind: 'new',
       orderId: String(order._id),
       orderNumber: String(order._id).slice(-6).toUpperCase(),
       storeName: order.store?.name || 'A store',
