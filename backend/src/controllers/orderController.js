@@ -698,7 +698,10 @@ export const confirmReceived = asyncHandler(async (req, res) => {
 
 /** GET /api/orders/rider/assigned -> { orders } */
 export const listRiderOrders = asyncHandler(async (req, res) => {
-  const orders = await Order.find({ rider: req.user._id })
+  const orders = await Order.find({
+    rider: req.user._id,
+    status: { $ne: ORDER_STATUS.REJECTED },
+  })
     .sort({ createdAt: -1 })
     .populate(ORDER_POPULATE);
 

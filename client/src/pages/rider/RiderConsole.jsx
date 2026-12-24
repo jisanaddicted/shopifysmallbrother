@@ -308,6 +308,24 @@ export default function RiderConsole() {
     loadExtras();
   }, [loadExtras]);
 
+  // A store can reject an order after a rider has claimed it. The server
+  // releases that rider's active-delivery lock; remove the rejected job here
+  // as soon as its live status arrives and refresh the available pool.
+  useEffect(() => {
+    const rejectedIds = Object.entries(statusUpdates)
+      .filter(([, update]) => update?.status === ORDER_STATUS.REJECTED)
+      .map(([id]) => id);
+    if (!rejectedIds.length) return;
+
+    setOrders((current) => current.filter((order) =>
+      !rejectedIds.includes(String(order._id || order.id)),
+    ));
+    setActiveId((current) =>
+      rejectedIds.includes(String(current || '')) ? null : current,
+    );
+    loadExtras();
+  }, [statusUpdates, loadExtras]);
+
   const refreshAll = useCallback(async () => {
     await Promise.all([loadOrders(), loadExtras()]);
   }, [loadOrders, loadExtras]);
