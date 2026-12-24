@@ -432,6 +432,7 @@ export const ORDER_STATUS = {
   // cosmetic rename of `delivered`.
   RECEIVED: 'received',
   CANCELLED: 'cancelled',
+  REJECTED: 'rejected',
   // A delivery attempt that did not land. NOT the same as `cancelled`: the
   // shopper still wants the basket and the rider still holds any cash, so it
   // is a queue somebody has to work. It has to be defined HERE as well as in
@@ -470,6 +471,7 @@ export const CLOSED_STATUSES = [
   ORDER_STATUS.DELIVERED,
   ORDER_STATUS.RECEIVED,
   ORDER_STATUS.CANCELLED,
+  ORDER_STATUS.REJECTED,
   ORDER_STATUS.DELIVERY_FAILED,
 ];
 
@@ -498,6 +500,7 @@ export const ORDER_STATUS_LABELS = {
   // different facts instead of the same one stated twice.
   [ORDER_STATUS.RECEIVED]: 'Delivery received',
   [ORDER_STATUS.CANCELLED]: 'Cancelled',
+  [ORDER_STATUS.REJECTED]: 'Rejected',
   [ORDER_STATUS.DELIVERY_FAILED]: 'Delivery failed',
 };
 
@@ -512,6 +515,7 @@ export const ORDER_STATUS_TONE = {
   [ORDER_STATUS.DELIVERED]: 'success',
   [ORDER_STATUS.RECEIVED]: 'success',
   [ORDER_STATUS.CANCELLED]: 'danger',
+  [ORDER_STATUS.REJECTED]: 'danger',
   [ORDER_STATUS.DELIVERY_FAILED]: 'danger',
 };
 

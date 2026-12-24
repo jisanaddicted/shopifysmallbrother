@@ -12,6 +12,7 @@ import {
   listOrderPool,
   listRiderOrders,
   listStoreOrders,
+  rejectOrder,
   updateOrderStatus,
   updateRiderLocation,
 } from '../controllers/orderController.js';
@@ -80,6 +81,7 @@ router.get('/', requireAuth, requireRole(ROLES.ADMIN), listAllOrders);
 router.post('/', optionalAuth, createOrder);
 router.get('/:id', optionalAuth, getOrder);
 router.patch('/:id/cancel', optionalAuth, cancelOrder);
+router.patch('/:id/reject', requireAuth, rejectOrder);
 // The customer closing the loop. Deliberately its own route rather than
 // PATCH /:id/status, which stays rider/admin-only: a rider must not be able to
 // mark somebody else's parcel received. Registered up here (not below

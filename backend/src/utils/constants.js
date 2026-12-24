@@ -193,6 +193,7 @@ export const ORDER_STATUS = {
   // "the rider dropped it" and "the customer got it" are two different claims.
   RECEIVED: 'received',
   CANCELLED: 'cancelled',
+  REJECTED: 'rejected',
   // A delivery attempt that did not land: gate refused, nobody home, COD
   // rejected. Deliberately NOT `cancelled` - the shopper still wants the
   // basket and the rider still holds the cash, so this is a queue someone has
@@ -207,7 +208,7 @@ export const ORDER_STATUS_VALUES = Object.values(ORDER_STATUS);
 // still count as revenue?" is a question more than one screen asks, and a new
 // terminal status should have to be added here to be counted correctly
 // everywhere.
-export const CANCELLED_STATUSES = [ORDER_STATUS.CANCELLED];
+export const CANCELLED_STATUSES = [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED];
 
 // The happy path in order - used to validate rider status transitions.
 //
@@ -239,6 +240,7 @@ export const CLOSED_STATUSES = [
   ORDER_STATUS.DELIVERED,
   ORDER_STATUS.RECEIVED,
   ORDER_STATUS.CANCELLED,
+  ORDER_STATUS.REJECTED,
   ORDER_STATUS.DELIVERY_FAILED,
 ];
 

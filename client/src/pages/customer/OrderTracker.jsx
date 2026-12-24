@@ -92,6 +92,7 @@ export default function OrderTracker({
   const [error, setError] = useState('');
   const [advancing, setAdvancing] = useState(false);
   const [advanceError, setAdvanceError] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [receiveError, setReceiveError] = useState('');
   // The rating popup. Opens by itself the instant a receipt is confirmed (the
@@ -200,6 +201,25 @@ export default function OrderTracker({
   // cancelled). Reading the same table the API enforces means the button can
   // never offer a move the server would refuse.
   const adminNextStatus = isAdmin ? ADMIN_STATUS_STEPS[status] || null : null;
+  const canReject = isStaffView && [
+    ORDER_STATUS.PENDING,
+    ORDER_STATUS.CONFIRMED,
+    ORDER_STATUS.PREPARING,
+    ORDER_STATUS.READY_FOR_PICKUP,
+  ].includes(status);
+
+  const rejectCurrentOrder = async () => {
+    if (!canReject || rejecting || !window.confirm('Reject this order?')) return;
+    setRejecting(true);
+    setAdvanceError('');
+    try {
+      setOrder(await orderService.rejectOrder(orderId));
+    } catch (err) {
+      setAdvanceError(err.message || 'Could not reject this order.');
+    } finally {
+      setRejecting(false);
+    }
+  };
 
   const advanceAsAdmin = async () => {
     if (!adminNextStatus || advancing) return;
@@ -381,7 +401,7 @@ export default function OrderTracker({
   // May press "Confirm delivery received" - a signed-in owner, or a guest with
   // the token. Reviews stay account-only (see the popup's guest variant).
   const canConfirmReceived = isOrderOwner || (isGuestOrder && hasGuestToken);
-  const isCancelled = status === ORDER_STATUS.CANCELLED;
+  const isCancelled = [ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED].includes(status);
   // "Start a new order" only makes sense once this one is done being tracked -
   // i.e. after the review step - and it goes back to the storefront this order
   // came from, falling back to the store picker for a legacy order with no
@@ -712,6 +732,11 @@ export default function OrderTracker({
               </button>
             </div>
           ) : null}
+          {canReject ? (
+            <button type="button" className="btn btn-outline" onClick={rejectCurrentOrder} disabled={rejecting}>
+              {rejecting ? 'Rejecting…' : 'Reject order'}
+            </button>
+          ) : null}
         </section>
       ) : null}
 
@@ -719,8 +744,8 @@ export default function OrderTracker({
         <section className="panel">
           <h2 className="panel__title">Progress</h2>
 
-          {status === ORDER_STATUS.CANCELLED ? (
-            <p className="alert alert--danger">This order was cancelled.</p>
+          {[ORDER_STATUS.CANCELLED, ORDER_STATUS.REJECTED].includes(status) ? (
+            <p className="alert alert--danger">{status === ORDER_STATUS.REJECTED ? 'This order was rejected by the store.' : 'This order was cancelled.'}</p>
           ) : (
             <ol className="timeline">
               {timeline.map((entry) => (

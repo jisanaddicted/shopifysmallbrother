@@ -131,6 +131,11 @@ export const updateOrderStatus = (orderId, status, note = '') =>
     .patch(`/orders/${orderId}/status`, { status, note })
     .then((res) => res.data.order || res.data);
 
+/** PATCH /orders/:id/reject - admin or store staff rejects an unpicked order. */
+export const rejectOrder = (orderId, reason = '') =>
+  api.patch(`/orders/${orderId}/reject`, { reason })
+    .then((res) => res.data.order || res.data);
+
 /**
  * GET /orders/rider/analytics - how long the rider's deliveries took.
  * Resolves to { summary, orders, delivered, open, cancelled }.
@@ -180,6 +185,7 @@ export default {
   getRiderOrders,
   getRiderAnalytics,
   updateOrderStatus,
+  rejectOrder,
   pushRiderLocation,
   getAllOrders,
   getStoreAnalytics,

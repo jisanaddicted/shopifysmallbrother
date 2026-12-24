@@ -50,6 +50,7 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [rejectingId, setRejectingId] = useState('');
   // The board opens on what the desk actually works: today's orders that are
   // still Pending. Both filters are seeded, not just the selects - the date
   // boxes show today's range so what is in force is visible, which is why the
@@ -130,7 +131,8 @@ export default function AdminDashboard() {
   const stats = useMemo(() => {
     const isOpen = (order) =>
       order.status !== ORDER_STATUS.DELIVERED &&
-      order.status !== ORDER_STATUS.CANCELLED;
+      order.status !== ORDER_STATUS.CANCELLED &&
+      order.status !== ORDER_STATUS.REJECTED;
 
     return {
       total: orders.length,
@@ -147,6 +149,23 @@ export default function AdminDashboard() {
 
   const riderName = (order) =>
     order.rider?.name || (order.rider ? 'Rider' : 'Awaiting rider');
+
+  const rejectFromBoard = async (order) => {
+    const id = order._id || order.id;
+    if (!window.confirm('Reject this order?')) return;
+    setRejectingId(id);
+    setError('');
+    try {
+      const updated = await orderService.rejectOrder(id);
+      setOrders((current) => current.map((item) =>
+        String(item._id || item.id) === String(id) ? { ...item, ...updated } : item,
+      ));
+    } catch (err) {
+      setError(err.message || 'Could not reject this order.');
+    } finally {
+      setRejectingId('');
+    }
+  };
 
   if (loading) {
     return <LoadingSpinner fullPage label="Loading the orders board…" />;
@@ -282,15 +301,13 @@ export default function AdminDashboard() {
               <th>Status</th>
               <th>Rider</th>
               <th>Total</th>
+              <th>Action</th>
             </tr>
           </thead>
 
           <tbody>
             {visible.map((order) => {
               const id = order._id || order.id;
-              const assignedId =
-                order.rider?._id || order.rider?.id || order.rider || '';
-
               return (
                 <tr key={id}>
                   <td>
@@ -336,6 +353,13 @@ export default function AdminDashboard() {
                   </td>
 
                   <td>{formatCurrency(order.total)}</td>
+                  <td>
+                    {[ORDER_STATUS.PENDING, ORDER_STATUS.CONFIRMED, ORDER_STATUS.PREPARING, ORDER_STATUS.READY_FOR_PICKUP].includes(order.status) ? (
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => rejectFromBoard(order)} disabled={rejectingId === String(id)}>
+                        {rejectingId === String(id) ? 'Rejecting…' : 'Reject'}
+                      </button>
+                    ) : '—'}
+                  </td>
                 </tr>
               );
             })}

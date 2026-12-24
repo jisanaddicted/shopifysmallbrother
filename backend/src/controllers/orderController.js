@@ -798,6 +798,41 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   res.json({ order: updated });
 });
 
+/** PATCH /api/orders/:id/reject - admin or store staff rejects before pickup. */
+export const rejectOrder = asyncHandler(async (req, res) => {
+  if (
+    ![ROLES.ADMIN, ROLES.STORE, ROLES.STORE_ADMIN].includes(req.user.role)
+  ) {
+    throw new HttpError(403, 'Only an admin or store staff can reject an order.');
+  }
+  const order = req.user.role === ROLES.ADMIN
+    ? await Order.findById(req.params.id).populate(ORDER_DETAIL_POPULATE)
+    : await loadOrderFor(req.params.id, req.user);
+  if (!order) throw new HttpError(404, 'That order does not exist.');
+  const rejectable = [
+    ORDER_STATUS.PENDING,
+    ORDER_STATUS.CONFIRMED,
+    ORDER_STATUS.PREPARING,
+    ORDER_STATUS.READY_FOR_PICKUP,
+  ];
+  if (!rejectable.includes(order.status)) {
+    throw new HttpError(400, 'Only orders that have not been picked up can be rejected.');
+  }
+
+  const reason = String(req.body?.reason || '').trim();
+  order.cancelReason = reason;
+  const updated = await applyStatus(order, ORDER_STATUS.REJECTED, {
+    note: reason || 'Rejected by store staff',
+    by: req.user._id,
+  });
+  if (updated.store) {
+    notifyStoreMembers(updated.store, {
+      orderId: String(updated._id), kind: 'status', status: ORDER_STATUS.REJECTED,
+    }).catch(() => {});
+  }
+  res.json({ order: updated });
+});
+
 /**
  * PATCH /api/orders/:id/location
  * REST fallback for the rider's GPS pings when the socket is unavailable.

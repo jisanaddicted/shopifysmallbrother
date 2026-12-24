@@ -67,6 +67,9 @@ const shortDate = (value) => {
 function fulfillmentOf(order) {
   const status = order.status;
   const closed = order.isOpen === false;
+  if (status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.REJECTED) {
+    return { value: status === ORDER_STATUS.REJECTED ? 'Rejected' : 'Cancelled', tone: 'danger', done: false };
+  }
   const delivered =
     status === ORDER_STATUS.DELIVERED ||
     status === ORDER_STATUS.RECEIVED ||
@@ -83,9 +86,6 @@ function fulfillmentOf(order) {
   }
   if (status === ORDER_STATUS.READY_FOR_PICKUP) {
     return { value: 'Ready', tone: 'info', done: true };
-  }
-  if (status === ORDER_STATUS.CANCELLED) {
-    return { value: 'Cancelled', tone: 'danger', done: false };
   }
   return { value: 'Unfulfilled', tone: 'warn', done: false };
 }
@@ -104,8 +104,8 @@ function deliveryOf(order) {
   if (status === ORDER_STATUS.PICKED_UP) {
     return { value: 'Picked up', tone: 'info' };
   }
-  if (status === ORDER_STATUS.CANCELLED) {
-    return { value: 'Cancelled', tone: 'danger' };
+  if (status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.REJECTED) {
+    return { value: status === ORDER_STATUS.REJECTED ? 'Rejected' : 'Cancelled', tone: 'danger' };
   }
   return { value: 'Not delivered', tone: 'muted' };
 }
