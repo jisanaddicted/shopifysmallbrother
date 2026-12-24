@@ -56,6 +56,7 @@ export default function AdminDashboard() {
   // boxes show today's range so what is in force is visible, which is why the
   // `preset` and the two date values have to agree from the first render.
   const [filter, setFilter] = useState(ORDER_STATUS.PENDING);
+  const [orderSearch, setOrderSearch] = useState('');
   const [preset, setPreset] = useState('today');
   const [dateFrom, setDateFrom] = useState(() => toInputDate(new Date()));
   const [dateTo, setDateTo] = useState(() => toInputDate(new Date()));
@@ -110,6 +111,13 @@ export default function AdminDashboard() {
   const hasDateFilter = Boolean(dateFrom || dateTo);
 
   const visible = useMemo(() => {
+    const idQuery = orderSearch.trim().replace(/^#/, '').toLowerCase();
+    if (idQuery) {
+      return orders.filter((order) =>
+        String(order._id || order.id || '').toLowerCase().includes(idQuery),
+      );
+    }
+
     // Either bound may be empty on its own — "everything from 27 Sep onwards"
     // is a legitimate filter, so neither is assumed.
     const from = dateFrom ? startOfDay(dateFrom).getTime() : null;
@@ -126,7 +134,7 @@ export default function AdminDashboard() {
 
       return true;
     });
-  }, [orders, filter, dateFrom, dateTo]);
+  }, [orders, filter, dateFrom, dateTo, orderSearch]);
 
   const stats = useMemo(() => {
     const isOpen = (order) =>
@@ -217,6 +225,17 @@ export default function AdminDashboard() {
       </div>
 
       <div className="filters">
+        <label className="field field--inline">
+          <span>Order ID</span>
+          <input
+            type="search"
+            value={orderSearch}
+            onChange={(event) => setOrderSearch(event.target.value)}
+            placeholder="Search order ID"
+            aria-label="Search orders by order ID"
+          />
+        </label>
+
         <label className="field field--inline">
           <span>Status</span>
           <select value={filter} onChange={(event) => setFilter(event.target.value)}>
